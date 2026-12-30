@@ -43,6 +43,41 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Tiny minimal sound toggle button */
+    .audio-btn {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.45);
+      color: #e2e8f0;
+      font-size: 16px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0.72;
+      transition: opacity 0.2s ease, transform 0.15s ease, background 0.35s ease, color 0.35s ease;
+      z-index: 40;
+    }
+
+    .audio-btn:hover {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+
+    body.mode-day .audio-btn {
+      background: rgba(255, 255, 255, 0.55);
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.16);
+    }
+
     /* Gift letter modal — warm stationery paper */
     .modal-backdrop {
       position: fixed;
@@ -294,6 +329,7 @@
 </head>
 <body class="mode-night">
   <canvas id="scene"></canvas>
+  <button id="audioBtn" class="audio-btn" type="button" aria-label="Bật/tắt âm thanh" title="Âm thanh">♪</button>
 
   <!-- Gift Letter Modal -->
   <div id="modal" class="modal-backdrop" role="dialog" aria-modal="true">
@@ -369,6 +405,340 @@
     const modalTitle = document.getElementById('modalTitle');
     const modalMsg = document.getElementById('modalMsg');
     const modalClose = document.getElementById('modalClose');
+    const audioBtn = document.getElementById('audioBtn');
+
+    // =========================================================
+    // 1B) HỆ THỐNG ÂM THANH WEB AUDIO API (không cần file mp3)
+    // =========================================================
+    const Sound = (() => {
+      let ctx = null;
+      let masterGain = null;
+      let snowGain = null;
+      let musicGain = null;
+      let noiseBuffer = null;
+      let enabled = true;
+      let unlocked = false;
+      let melodyTimer = null;
+      let stepIdx = 0;
+      let currentTrack = ''; // 'tree' | 'letter' | 'fireworks' | 'cake'
+
+      // Note frequency helper
+      const NOTE = {
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, Bb5: 932.33, B5: 987.77,
+        C6: 1046.50, D6: 1174.66, E6: 1318.51
+      };
+
+      // Gentle music-box Christmas lullaby (Silent Night / winter tinh-tinh feel)
+      const XMAS_NOTES = [
+        [NOTE.G5, 1.1], [NOTE.A5, 0.4], [NOTE.G5, 0.8], [NOTE.E5, 1.5],
+        [NOTE.G5, 1.1], [NOTE.A5, 0.4], [NOTE.G5, 0.8], [NOTE.E5, 1.5],
+        [NOTE.D6, 1.1], [NOTE.D6, 0.7], [NOTE.B5, 1.5],
+        [NOTE.C6, 1.1], [NOTE.C6, 0.7], [NOTE.G5, 1.5],
+        [NOTE.A5, 1.0], [NOTE.A5, 0.6], [NOTE.C6, 0.9], [NOTE.B5, 0.5], [NOTE.A5, 0.8],
+        [NOTE.G5, 0.9], [NOTE.A5, 0.5], [NOTE.G5, 0.8], [NOTE.E5, 1.6]
+      ];
+
+      // Calm soft ambient chord progression while reading letters
+      const LETTER_NOTES = [
+        [NOTE.C5, 1.8], [NOTE.E5, 1.6], [NOTE.G5, 2.0], [NOTE.B5, 2.2],
+        [NOTE.A4, 1.8], [NOTE.C5, 1.6], [NOTE.E5, 2.0], [NOTE.G5, 2.2],
+        [NOTE.F4, 1.8], [NOTE.A4, 1.6], [NOTE.C5, 2.0], [NOTE.E5, 2.2],
+        [NOTE.G4, 1.8], [NOTE.B4, 1.6], [NOTE.D5, 2.0], [NOTE.G5, 2.4]
+      ];
+
+      // Happy Birthday music-box melody
+      const BIRTHDAY_NOTES = [
+        [NOTE.C5, 0.38], [NOTE.C5, 0.22], [NOTE.D5, 0.62], [NOTE.C5, 0.62], [NOTE.F5, 0.62], [NOTE.E5, 1.15],
+        [NOTE.C5, 0.38], [NOTE.C5, 0.22], [NOTE.D5, 0.62], [NOTE.C5, 0.62], [NOTE.G5, 0.62], [NOTE.F5, 1.15],
+        [NOTE.C5, 0.38], [NOTE.C5, 0.22], [NOTE.C6, 0.62], [NOTE.A5, 0.62], [NOTE.F5, 0.62], [NOTE.E5, 0.62], [NOTE.D5, 0.95],
+        [NOTE.Bb5, 0.38], [NOTE.Bb5, 0.22], [NOTE.A5, 0.62], [NOTE.F5, 0.62], [NOTE.G5, 0.62], [NOTE.F5, 1.45]
+      ];
+
+      function init() {
+        if (ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        ctx = new AudioCtx();
+
+        masterGain = ctx.createGain();
+        masterGain.gain.value = enabled ? 0.55 : 0;
+        masterGain.connect(ctx.destination);
+
+        musicGain = ctx.createGain();
+        musicGain.gain.value = 0.65;
+        musicGain.connect(masterGain);
+
+        // Shared noise buffer for snow breeze, paper rustle & fireworks
+        const sr = ctx.sampleRate;
+        noiseBuffer = ctx.createBuffer(1, sr * 2, sr);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+        // Subtle snowfall / gentle winter breeze loop
+        const snowSrc = ctx.createBufferSource();
+        snowSrc.buffer = noiseBuffer;
+        snowSrc.loop = true;
+
+        const snowFilter = ctx.createBiquadFilter();
+        snowFilter.type = 'bandpass';
+        snowFilter.frequency.value = 720;
+        snowFilter.Q.value = 0.55;
+
+        snowGain = ctx.createGain();
+        snowGain.gain.value = 0.0;
+
+        snowSrc.connect(snowFilter);
+        snowFilter.connect(snowGain);
+        snowGain.connect(masterGain);
+        snowSrc.start();
+      }
+
+      function unlock() {
+        init();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume();
+        if (!unlocked) {
+          unlocked = true;
+          updateTrack(true);
+        }
+      }
+
+      function updateBtn() {
+        audioBtn.textContent = enabled ? '♪' : '🔇';
+        audioBtn.style.opacity = enabled ? '0.82' : '0.45';
+      }
+
+      function toggle() {
+        enabled = !enabled;
+        init();
+        if (ctx && ctx.state === 'suspended' && enabled) ctx.resume();
+        if (masterGain && ctx) {
+          masterGain.gain.setTargetAtTime(enabled ? 0.55 : 0, ctx.currentTime, 0.08);
+        }
+        updateBtn();
+      }
+
+      // Delicate music-box bell ("tinh tinh")
+      function playChime(freq, dur, vol, warmth = false) {
+        if (!ctx || !enabled || !unlocked) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(warmth ? freq * 0.5 : freq * 2.0, now);
+
+        const otGain = ctx.createGain();
+        otGain.gain.value = warmth ? 0.14 : 0.12;
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + (warmth ? 0.12 : 0.018));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(gain);
+        overtone.connect(otGain);
+        otGain.connect(gain);
+        gain.connect(musicGain);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + dur + 0.05);
+        overtone.stop(now + dur + 0.05);
+      }
+
+      function scheduleMelody() {
+        if (melodyTimer) clearTimeout(melodyTimer);
+        if (!ctx || !enabled || !unlocked) {
+          melodyTimer = setTimeout(scheduleMelody, 500);
+          return;
+        }
+
+        if (currentTrack === 'tree') {
+          const [freq, dur] = XMAS_NOTES[stepIdx % XMAS_NOTES.length];
+          playChime(freq, dur * 1.45, 0.09, false);
+          // Occasional soft twinkling sparkle overtone
+          if (Math.random() < 0.35) {
+            setTimeout(() => playChime(freq * 2, 0.75, 0.025, false), 160);
+          }
+          stepIdx++;
+          melodyTimer = setTimeout(scheduleMelody, dur * 780);
+        } else if (currentTrack === 'letter') {
+          const [freq, dur] = LETTER_NOTES[stepIdx % LETTER_NOTES.length];
+          playChime(freq, dur * 1.9, 0.055, true);
+          stepIdx++;
+          melodyTimer = setTimeout(scheduleMelody, dur * 920);
+        } else if (currentTrack === 'cake') {
+          const [freq, dur] = BIRTHDAY_NOTES[stepIdx % BIRTHDAY_NOTES.length];
+          playChime(freq, dur * 1.55, 0.13, false);
+          playChime(freq * 0.5, dur * 1.4, 0.04, true);
+          stepIdx++;
+          const isEnd = stepIdx % BIRTHDAY_NOTES.length === 0;
+          melodyTimer = setTimeout(scheduleMelody, dur * 760 + (isEnd ? 1100 : 0));
+        } else {
+          // fireworks mode: quiet sky between pops
+          melodyTimer = setTimeout(scheduleMelody, 500);
+        }
+      }
+
+      function updateTrack(forceRestart = false) {
+        let next = sceneMode;
+        if (modal.classList.contains('open')) next = 'letter';
+        if (next === currentTrack && !forceRestart) return;
+
+        currentTrack = next;
+        stepIdx = 0;
+
+        if (ctx && snowGain) {
+          const targetSnow =
+            next === 'tree' ? 0.032 :
+            next === 'letter' ? 0.015 :
+            next === 'fireworks' ? 0.018 : 0.006;
+          snowGain.gain.setTargetAtTime(targetSnow, ctx.currentTime, 0.45);
+        }
+        if (ctx && musicGain) {
+          const targetMusic = next === 'letter' ? 0.48 : (next === 'cake' ? 0.85 : 0.68);
+          musicGain.gain.setTargetAtTime(targetMusic, ctx.currentTime, 0.35);
+        }
+        if (unlocked) scheduleMelody();
+      }
+
+      // Soft chime for opening gifts or switching day/dusk/night
+      function playTapChime() {
+        if (!ctx || !enabled || !unlocked) return;
+        playChime(NOTE.E6, 0.55, 0.06, false);
+        setTimeout(() => playChime(NOTE.B5, 0.65, 0.045, false), 65);
+      }
+
+      // Soft paper rustle when opening/folding a letter
+      function playPaper() {
+        if (!ctx || !enabled || !unlocked || !noiseBuffer) return;
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(2400, now + 0.12);
+        filter.Q.value = 1.4;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.055, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(masterGain);
+        src.start(now);
+        src.stop(now + 0.22);
+      }
+
+      // Firework launch whoosh
+      function playLaunch() {
+        if (!ctx || !enabled || !unlocked || !noiseBuffer || currentTrack !== 'fireworks') return;
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(1850, now + 0.38);
+        filter.Q.value = 3.2;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.045, now + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(masterGain);
+        src.start(now);
+        src.stop(now + 0.45);
+      }
+
+      // Firework burst pop + subtle crackle
+      function playBoom() {
+        if (!ctx || !enabled || !unlocked || !noiseBuffer || currentTrack !== 'fireworks') return;
+        const now = ctx.currentTime;
+        // Low thump
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(680 + Math.random() * 260, now);
+        lp.frequency.exponentialRampToValueAtTime(85, now + 0.55);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.18, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+        src.connect(lp);
+        lp.connect(g);
+        g.connect(masterGain);
+        src.start(now);
+        src.stop(now + 0.65);
+
+        // High sparkle crackle tail
+        for (let k = 0; k < 3; k++) {
+          const delay = 0.08 + Math.random() * 0.25;
+          const sp = ctx.createBufferSource();
+          sp.buffer = noiseBuffer;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 2800;
+          const sg = ctx.createGain();
+          sg.gain.setValueAtTime(0.0001, now + delay);
+          sg.gain.exponentialRampToValueAtTime(0.032, now + delay + 0.01);
+          sg.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.14);
+          sp.connect(hp);
+          hp.connect(sg);
+          sg.connect(masterGain);
+          sp.start(now + delay);
+          sp.stop(now + delay + 0.16);
+        }
+      }
+
+      // Soft candle blow / relight sound
+      function playBlow(lit) {
+        if (!ctx || !enabled || !unlocked || !noiseBuffer) return;
+        if (lit) {
+          playTapChime();
+          return;
+        }
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(520, now);
+        filter.frequency.exponentialRampToValueAtTime(1100, now + 0.28);
+        filter.Q.value = 1.1;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.14, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(masterGain);
+        src.start(now);
+        src.stop(now + 0.45);
+      }
+
+      return { unlock, toggle, updateTrack, playTapChime, playPaper, playLaunch, playBoom, playBlow };
+    })();
+
+    audioBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      Sound.unlock();
+      Sound.toggle();
+    });
+
+    // Unlock audio smoothly on first user interaction anywhere
+    const firstUnlock = () => {
+      Sound.unlock();
+      window.removeEventListener('pointerdown', firstUnlock);
+    };
+    window.addEventListener('pointerdown', firstUnlock, { passive: true });
 
     // Cố định mật độ lớn nhất & gió 40%
     const TARGET_CELLS = 17500;
@@ -431,9 +801,11 @@
         palette,
         trail: []
       });
+      Sound.playLaunch();
     }
 
     function explodeFirework(rx, ry, palette) {
+      Sound.playBoom();
       const count = 64 + Math.floor(Math.random() * 44);
       const isWillow = Math.random() < 0.35;
       for (let i = 0; i < count; i++) {
@@ -689,6 +1061,8 @@
       modalCard.scrollTop = 0;
       modalClose.textContent = nextMessageIndex === GIFT_MESSAGES.length - 1 ? 'Gấp thư lại' : 'Gấp thư & mở tiếp';
       modal.classList.add('open');
+      Sound.playPaper();
+      Sound.updateTrack();
     }
 
     function openFinalLetter() {
@@ -706,11 +1080,14 @@
       modalCard.scrollTop = 0;
       modalClose.textContent = 'Gấp thư';
       modal.classList.add('open');
+      Sound.playPaper();
+      Sound.updateTrack();
     }
 
     function closeModal() {
       if (!modal.classList.contains('open')) return;
       modal.classList.remove('open');
+      Sound.playPaper();
 
       if (!showingFinal && activeGiftIndex !== -1) {
         gifts[activeGiftIndex].opened = true;
@@ -721,14 +1098,17 @@
           sceneMode = 'fireworks';
           fwRockets.length = 0;
           fwParticles.length = 0;
+          Sound.updateTrack();
           spawnFirework(0.18, 0.22);
           spawnFirework(0.38, 0.16);
           spawnFirework(0.58, 0.20);
           spawnFirework(0.76, 0.26);
           spawnFirework(0.88, 0.18);
           setTimeout(openFinalLetter, 420);
+          return;
         }
       }
+      Sound.updateTrack();
     }
 
     modalClose.addEventListener('click', closeModal);
@@ -773,6 +1153,7 @@
       // Ở màn bánh sinh nhật: chạm để thổi tắt / thắp lại nến
       if (sceneMode === 'cake') {
         candlesLit = !candlesLit;
+        Sound.playBlow(candlesLit);
         return;
       }
 
@@ -782,6 +1163,8 @@
           sceneMode = 'cake';
           candlesLit = true;
           initCakeConfetti();
+          Sound.playTapChime();
+          Sound.updateTrack();
           return;
         }
         spawnFirework(x / rect.width, Math.min(0.46, y / rect.height));
@@ -793,6 +1176,7 @@
         if (currentPhase === 'night') timeMode = 'day';
         else if (currentPhase === 'day') timeMode = 'dusk';
         else timeMode = 'night';
+        Sound.playTapChime();
         return;
       }
 
