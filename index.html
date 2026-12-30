@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Cây Thông ASCII — For Her</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #050811;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas#scene {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: default;
+    }
+
+    /* Subtle floating HUD (removed top bar per user request) */
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Gift letter modal — warm stationery paper */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(10, 8, 12, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 580px;
+      max-height: 84vh;
+      overflow-y: auto;
+      border-radius: 6px;
+      padding: 40px 44px 32px;
+      text-align: left;
+      font-family: Georgia, "Times New Roman", "Palatino Linotype", serif;
+      background:
+        linear-gradient(180deg, rgba(255, 252, 245, 0.96) 0%, rgba(246, 236, 216, 0.98) 100%),
+        repeating-linear-gradient(
+          0deg,
+          transparent 0px,
+          transparent 29px,
+          rgba(139, 105, 65, 0.08) 30px
+        );
+      color: #3a2b1e;
+      border: 1px solid rgba(154, 118, 74, 0.38);
+      box-shadow:
+        0 26px 64px rgba(0, 0, 0, 0.45),
+        0 2px 6px rgba(58, 43, 30, 0.18),
+        inset 0 0 0 8px rgba(255, 251, 242, 0.45),
+        inset 0 0 0 9px rgba(154, 118, 74, 0.22),
+        inset 0 0 42px rgba(168, 130, 82, 0.14);
+      transform: translateY(14px) scale(0.96);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(139, 105, 65, 0.38) transparent;
+    }
+
+    .modal-card::-webkit-scrollbar {
+      width: 6px;
+    }
+    .modal-card::-webkit-scrollbar-thumb {
+      background: rgba(139, 105, 65, 0.35);
+      border-radius: 999px;
+    }
+
+    .modal-card.is-final {
+      text-align: center;
+      padding: 46px 44px 36px;
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    /* Subtle crimson wax-seal ornament at top center */
+    .letter-seal {
+      width: 28px;
+      height: 28px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #c04a4a 0%, #8f2626 62%, #631818 100%);
+      box-shadow:
+        0 3px 8px rgba(99, 24, 24, 0.32),
+        inset 0 1px 2px rgba(255, 220, 220, 0.35),
+        inset 0 -2px 4px rgba(45, 10, 10, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 238, 222, 0.9);
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .letter-divider {
+      height: 1px;
+      width: 100%;
+      margin: 14px 0 18px;
+      background: linear-gradient(90deg, transparent 0%, rgba(139, 105, 65, 0.38) 50%, transparent 100%);
+    }
+
+    .modal-title {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: #4f2c1a;
+      text-align: center;
+      letter-spacing: 0.01em;
+    }
+
+    .modal-card.is-final .modal-title {
+      font-size: 21px;
+      letter-spacing: 0.08em;
+      color: #7c2424;
+    }
+
+    .modal-msg {
+      font-size: 15.5px;
+      line-height: 1.85;
+      color: #3f2f21;
+      margin-bottom: 24px;
+    }
+
+    .modal-msg p + p {
+      margin-top: 14px;
+    }
+
+    .modal-msg p {
+      text-indent: 1.4em;
+    }
+
+    .modal-card.is-final .modal-msg p {
+      text-indent: 0;
+    }
+
+    .modal-msg .italic-line {
+      font-style: italic;
+      color: #4f3a29;
+    }
+
+    .modal-msg .series-line {
+      font-style: italic;
+      font-size: 14px;
+      color: #7a5c41;
+      margin-top: -6px;
+      margin-bottom: 16px;
+    }
+
+    .modal-msg .closing-wish {
+      margin-top: 18px;
+      font-weight: 700;
+      color: #6b2420;
+    }
+
+    .modal-msg .love-signoff {
+      margin-top: 16px;
+      font-size: 18px;
+      font-style: italic;
+      font-weight: 700;
+      color: #8c2d2d;
+      letter-spacing: 0.02em;
+    }
+
+    .modal-actions {
+      text-align: center;
+      padding-top: 14px;
+      border-top: 1px dashed rgba(139, 105, 65, 0.28);
+    }
+
+    .modal-close {
+      border: 1px solid rgba(124, 36, 36, 0.35);
+      padding: 8px 24px;
+      border-radius: 999px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13.5px;
+      font-style: italic;
+      cursor: pointer;
+      background: #8c2d2d;
+      color: #fdf6ec;
+      box-shadow: 0 4px 12px rgba(107, 36, 32, 0.24);
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .modal-close:hover {
+      background: #732222;
+      transform: translateY(-1px);
+    }
+
+    @media (max-width: 520px) {
+      .modal-card {
+        padding: 28px 24px 22px;
+        max-height: 86vh;
+      }
+      .modal-card.is-final {
+        padding: 32px 24px 24px;
+      }
+      .modal-title {
+        font-size: 16.5px;
+      }
+      .modal-msg {
+        font-size: 14px;
+        line-height: 1.78;
+      }
+    }
+  </style>
+</head>
+<body class="mode-night">
+  <canvas id="scene"></canvas>
+
+  <!-- Gift Letter Modal -->
+  <div id="modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modalCard">
+      <div class="letter-seal" aria-hidden="true">✦</div>
+      <h2 class="modal-title" id="modalTitle"></h2>
+      <div class="letter-divider" aria-hidden="true"></div>
+      <div class="modal-msg" id="modalMsg"></div>
+      <div class="modal-actions">
+        <button class="modal-close" id="modalClose">Gấp thư</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1) 7 BỨC THƯ THEO THỨ TỰ (ấn quà nào trước cũng đọc từ 1 → 7)
+    // =========================================================
+    const GIFT_MESSAGES = [
+      {
+        title: "1. Anh kể em nghe về những câu hỏi chưa có lời giải",
+        paragraphs: [
+          "Anh kể em nghe, có lẽ trong cuộc đời mỗi người, sẽ có một khoảng thời gian mà ta bắt đầu tự hỏi mình thực sự là ai, mình đang đi đâu và liệu con đường đang bước có phải điều mà bản thân mong muốn. Đôi khi, những câu hỏi ấy chẳng xuất hiện sau một biến cố lớn, mà chỉ đến trong một buổi chiều bình thường, khi ta bất chợt nhận ra mình đã dành quá nhiều thời gian để sống theo những điều người khác kỳ vọng. Anh nghĩ, trưởng thành có một phần rất lặng lẽ như thế: khi em bắt đầu nhận ra rằng những gì mình thể hiện ra bên ngoài chưa chắc đã phản ánh tất cả những gì đang tồn tại bên trong. Anh thấy em đã từng cố gắng trở thành một người mạnh mẽ, một người luôn biết mình phải làm gì, một người không dễ dàng để những điều nhỏ nhặt làm tổn thương. Nhưng em biết không, chẳng ai bắt buộc phải hiểu rõ bản thân ngay từ đầu. Đôi khi, việc chưa tìm được câu trả lời cũng là một phần rất tự nhiên của cuộc sống. Và nếu có một điều anh muốn em hiểu, thì đó là em không cần phải vội vàng trở thành một ai đó. Em có quyền được khám phá, được thay đổi, được mắc sai lầm và được bắt đầu lại. Bởi hành trình tìm kiếm bản thân đôi khi bắt đầu chỉ bằng việc em dám thành thật với chính mình."
+        ]
+      },
+      {
+        title: "2. Anh kể em nghe về những chiếc gương của thế giới",
+        paragraphs: [
+          "Anh kể em nghe, thế giới này có rất nhiều chiếc gương, và mỗi chiếc đều cố gắng cho em thấy một hình ảnh khác nhau về con người mà em nên trở thành. Có chiếc gương mang tên thành công, có chiếc mang tên ngoại hình, thành tích, sự công nhận hay những tiêu chuẩn mà người đời vẫn thường dùng để đánh giá một con người. Rồi em có thể sẽ vô thức nhìn vào những chiếc gương ấy, so sánh mình với người khác, tự hỏi tại sao bản thân chưa đủ tốt, tại sao mình chưa đạt được những điều mà người khác đã có. Nhưng em biết không, anh mong em đừng quên rằng một chiếc gương chỉ phản chiếu hình dáng, chứ chẳng thể phản ánh toàn bộ giá trị của một tâm hồn. Em không cần phải giống một ai đó để chứng minh rằng mình xứng đáng. Không cần phải đạt được mọi thứ thật sớm, cũng không cần phải sống theo một khuôn mẫu chỉ vì người khác cho rằng đó là con đường đúng đắn. Sẽ có những ngày em cảm thấy mình thua kém, sẽ có những lúc em nghi ngờ chính khả năng của mình. Nhưng anh hy vọng em vẫn có thể nhìn nhận bản thân bằng một ánh mắt dịu dàng hơn. Bởi giá trị của em chưa bao giờ chỉ nằm trong những gì người khác nhìn thấy. Và đôi khi, điều quan trọng nhất không phải là tìm được chiếc gương đẹp nhất, mà là đủ can đảm để rời khỏi tất cả những chiếc gương và tự nhìn nhận mình bằng đôi mắt của chính em."
+        ]
+      },
+      {
+        title: "3. Anh kể em nghe về những ngày em hoài nghi chính mình",
+        paragraphs: [
+          "Anh kể em nghe, anh biết đã có những ngày em không còn chắc chắn về bất cứ điều gì. Em có thể hoài nghi những lựa chọn của mình, những điều mình từng tin tưởng, thậm chí cả những ước mơ mà trước đây em đã từng hết lòng theo đuổi. Em tự hỏi liệu mình có đang đi đúng hướng, liệu những cố gắng hiện tại có thực sự đưa mình đến nơi mình muốn, hay liệu mình chỉ đang bước đi vì sợ hãi cảm giác bị bỏ lại phía sau. Anh nghĩ, hoài nghi không hẳn là một điều xấu. Bởi nếu chưa từng đặt câu hỏi về những gì mình tin, có lẽ em cũng chưa thực sự hiểu được vì sao mình lại tin vào chúng. Nhưng anh mong em đừng để những câu hỏi ấy trở thành những lời phán xét dành cho chính mình. Không phải cứ chậm hơn người khác là em đang thất bại, không phải cứ thay đổi ước mơ là em thiếu kiên định, và cũng chẳng phải mọi ngã rẽ đều dẫn đến một kết cục sai lầm. Cuộc đời không phải một cuộc đua mà tất cả chúng ta đều phải về đích cùng một thời điểm. Nếu có những ngày em chẳng biết phải đi đâu, hãy cứ cho mình một khoảng lặng. Em không nhất thiết phải hiểu hết tương lai mới có thể bước tiếp. Đôi khi, chỉ cần biết điều gì khiến mình muốn tiếp tục sống và cố gắng, như vậy đã là một khởi đầu đáng quý rồi."
+        ]
+      },
+      {
+        title: "4. Anh kể em nghe về những lần em vỡ vụn",
+        paragraphs: [
+          "Anh kể em nghe, có những bài học mà chẳng cuốn sách nào có thể dạy em một cách trọn vẹn, bởi chúng chỉ thực sự được hiểu khi em đã tự mình trải qua. Đó có thể là một lần thất bại sau rất nhiều cố gắng, một điều em muốn nhưng người khác đã lấy mất nó, một lời nói vô tình khiến em suy nghĩ rất lâu, hay đơn giản là cảm giác bất lực khi nhận ra mình không thể kiểm soát tất cả mọi thứ. Anh không mong em phải trải qua những điều ấy mới có thể trưởng thành, càng không mong em phải trở nên mạnh mẽ bằng cách chịu đựng thật nhiều tổn thương. Nhưng nếu một ngày những điều không mong muốn thực sự xảy đến, anh hy vọng em đừng vì thế mà đánh mất niềm tin vào bản thân. Em có thể buồn, có thể khóc, có thể cảm thấy mình yếu đuối. Nhưng nơi đấy vẫn còn có anh và những điều đó chẳng làm em kém cỏi đi chút nào. Anh nghĩ, một con người trưởng thành không phải là người chưa từng gục ngã, mà là người dần học được cách đối diện với những đổ vỡ mà không để chúng định nghĩa toàn bộ cuộc đời mình. Có những vết thương cần thời gian, có những ký ức không nhất thiết phải xóa bỏ, và có những chuyện chỉ cần học cách chấp nhận. Anh mong em luôn nhớ rằng em xứng đáng được đối xử dịu dàng, kể cả trong những ngày em không thể dịu dàng với chính mình."
+        ]
+      },
+      {
+        title: "5. Anh kể em nghe về cuộc gặp gỡ với chính em",
+        paragraphs: [
+          "Anh kể em nghe, sau tất cả những hoài nghi và những lần vấp ngã, có lẽ điều quan trọng nhất em cần làm không phải là cố gắng trở thành một phiên bản hoàn hảo hơn trong mắt thế giới, mà là học cách hiểu con người đang thực sự tồn tại bên trong mình. Em thích điều gì khi không có ai quan sát? Em cảm thấy bình yên khi ở đâu? Điều gì khiến em sẵn sàng dành thời gian, công sức và cả những năm tháng quý giá của mình? Những câu hỏi tưởng chừng đơn giản ấy đôi khi lại giúp em hiểu bản thân nhiều hơn hàng trăm lời nhận xét từ người khác. Anh mong em có thể giữ lại những điều khiến mình rung động, dù chúng có vẻ nhỏ bé hay chẳng giống với bất kỳ ai.",
+          "Hãy cho phép mình yêu thích những điều khác biệt, những suy nghĩ riêng, những ước mơ chưa hoàn thành và cả những khuyết điểm chưa thể sửa đổi. Em không cần phải ghét bỏ con người của ngày hôm qua chỉ vì hôm nay em đã nhận ra mình có thể tốt hơn. Quá khứ không phải một bản án, mà là một phần lịch sử đã góp nên con người em hiện tại. Và anh hy vọng, khi nhìn lại chính mình, em sẽ không chỉ nhìn thấy những điều mình chưa làm được, mà còn nhận ra mình đã đi xa đến nhường nào. Bởi em cũng xứng đáng nhận được sự công nhận từ chính bản thân mình."
+        ]
+      },
+      {
+        title: "6. Anh kể em nghe về cách em trở thành chính mình",
+        paragraphs: [
+          "Anh kể em nghe, hiểu bản thân là một chuyện, nhưng sống đúng với những điều mình hiểu lại là một chuyện hoàn toàn khác. Bởi đôi khi, chúng ta biết điều gì là quan trọng nhưng vẫn không đủ can đảm để lựa chọn nó. Chúng ta biết mình cần nghỉ ngơi nhưng lại sợ bị xem là lười biếng, biết mình không vui nhưng vẫn cố gắng mỉm cười, biết mình muốn thay đổi nhưng lại sợ phải rời khỏi những điều quen thuộc. Anh mong em sẽ không phải sống một cuộc đời chỉ để làm hài lòng tất cả mọi người. Em có thể lắng nghe lời khuyên, trân trọng những người yêu thương mình, nhưng đừng vì thế mà trao toàn bộ quyền quyết định cuộc đời cho người khác. Hãy học cách nói không khi cần thiết, học cách bảo vệ những giới hạn của bản thân, và quan trọng hơn cả, hãy chịu trách nhiệm với những lựa chọn mà em đưa ra. Anh cũng mong em đừng quá khắt khe với tiến độ trưởng thành của mình. Không phải ngày nào cũng cần phải tiến bộ, không phải tháng nào cũng cần có thành tựu, và không phải năm nào cũng phải trở thành một phiên bản vượt trội hơn năm trước. Có những giai đoạn, việc em vẫn giữ được sự tử tế, vẫn không từ bỏ những điều mình tin tưởng, vẫn có thể mỉm cười sau một ngày dài đã là một thành tựu đáng trân trọng. Hãy cứ trưởng thành theo cách của em, miễn là em không đánh mất chính mình trên con đường ấy."
+        ]
+      },
+      {
+        title: "7. Anh kể em nghe về một năm mới và những hành trình chưa kết thúc",
+        paragraphs: [
+          "Và rồi, em à, một năm nữa lại sắp trôi qua. Giữa những ánh đèn Giáng sinh còn vương lại, ngày sinh nhật của em vừa trở thành một dấu mốc mới, và năm mới đang đứng trước ngưỡng cửa. Anh nghĩ đây là một khoảng thời gian thật đặc biệt, bởi nó khiến con người ta có xu hướng nhìn lại những gì đã qua, đồng thời âm thầm hy vọng vào những điều chưa đến. Nhân dịp sinh nhật em, anh mong tuổi mới sẽ không chỉ mang đến cho em thêm những con số, mà còn mang đến những trải nghiệm khiến em hiểu mình hơn, những người khiến em cảm thấy được trân trọng và những khoảnh khắc đủ đẹp để sau này khi nhớ lại, em có thể mỉm cười. Trong mùa Giáng sinh này, anh mong em có được sự ấm áp, không chỉ từ những điều bên ngoài mà còn từ chính sự bình yên trong tâm hồn. Và khi năm mới bắt đầu, anh mong em đừng đặt lên vai mình quá nhiều kỳ vọng đến mức quên mất việc tận hưởng những ngày đang sống. Anh không thể hứa rằng mọi chuyện phía trước sẽ luôn thuận lợi, cũng chẳng thể biết em sẽ trở thành người như thế nào trong những năm tháng tiếp theo. Nhưng anh hy vọng, dù cuộc đời đưa em đến đâu, em vẫn sẽ giữ được một phần dịu dàng dành cho chính mình. Bởi sau tất cả, hành trình tìm kiếm bản thân không có một vạch đích cuối cùng. Em sẽ luôn có thể khám phá thêm, học hỏi thêm và trở thành một con người mới. Và nếu có một điều anh muốn gửi lại em trong những ngày cuối năm này, thì đó là: Mong em không chỉ có một tuổi mới hạnh phúc, một mùa Giáng sinh ấm áp hay một năm mới rực rỡ, mà mong em có cả một cuộc đời nơi em được sống đúng với con người mình, được yêu thương mà không phải đánh mất bản thân, và được bình yên ngay cả khi thế giới ngoài kia chẳng bình yên."
+        ]
+      }
+    ];
+
+    // =========================================================
+    // 2) CẤU HÌNH HỆ THỐNG
+    // =========================================================
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+
+    const modal = document.getElementById('modal');
+    const modalCard = document.getElementById('modalCard');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalMsg = document.getElementById('modalMsg');
+    const modalClose = document.getElementById('modalClose');
+
+    // Cố định mật độ lớn nhất & gió 40%
+    const TARGET_CELLS = 17500;
+    const WIND_STRENGTH = 0.40;
+
+    let timeMode = 'auto'; // 'auto' | 'day' | 'dusk' | 'night'
+    let currentPhase = 'night';
+
+    // Trạng thái đọc thư tuần tự 1 → 7 & màn pháo hoa / bánh sinh nhật
+    let nextMessageIndex = 0;
+    let activeGiftIndex = -1;
+    let showingFinal = false;
+    let sceneMode = 'tree'; // 'tree' | 'fireworks' | 'cake'
+    let candlesLit = true;
+    let cakeConfetti = [];
+    let lastTime = 0;
+
+    // Fireworks state
+    const fwRockets = [];
+    const fwParticles = [];
+    let fwSpawnTimer = 0.1;
+    const FW_PALETTES = [
+      ['#fef08a', '#facc15', '#fb923c', '#ffffff'], // gold
+      ['#fbcfe8', '#f472b6', '#fb7185', '#fef2f2'], // rose
+      ['#bae6fd', '#38bdf8', '#818cf8', '#f0f9ff'], // sky & indigo
+      ['#d8b4fe', '#c084fc', '#f472b6', '#fdf4ff'], // violet
+      ['#bbf7d0', '#34d399', '#fde047', '#ecfdf5'], // emerald & gold
+      ['#fecaca', '#ef4444', '#fbbf24', '#fff7ed']  // ruby & warm gold
+    ];
+
+    function initCakeConfetti() {
+      cakeConfetti = [];
+      const colors = ['#fef08a', '#f472b6', '#38bdf8', '#fb923c', '#a78bfa', '#34d399', '#fecaca'];
+      for (let i = 0; i < 120; i++) {
+        cakeConfetti.push({
+          x: Math.random(),
+          y: Math.random(),
+          speed: 0.02 + Math.random() * 0.045,
+          drift: Math.random() * Math.PI * 2,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          ch: Math.random() > 0.55 ? '*' : (Math.random() > 0.4 ? '+' : '.')
+        });
+      }
+    }
+
+    function spawnFirework(targetXNorm, targetYNorm) {
+      const startX = typeof targetXNorm === 'number'
+        ? Math.max(0.06, Math.min(0.94, targetXNorm + (Math.random() - 0.5) * 0.06))
+        : 0.08 + Math.random() * 0.84;
+      const destY = typeof targetYNorm === 'number'
+        ? Math.max(0.08, Math.min(0.46, targetYNorm))
+        : 0.10 + Math.random() * 0.34;
+      const palette = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
+      fwRockets.push({
+        x: startX,
+        y: 0.65,
+        vx: (Math.random() - 0.5) * 0.035,
+        vy: -(0.40 + (0.65 - destY) * 0.46),
+        destY,
+        palette,
+        trail: []
+      });
+    }
+
+    function explodeFirework(rx, ry, palette) {
+      const count = 64 + Math.floor(Math.random() * 44);
+      const isWillow = Math.random() < 0.35;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.12;
+        const speed = (0.08 + Math.random() * 0.22) * (isWillow ? 0.88 : 1.05);
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        fwParticles.push({
+          x: rx,
+          y: ry,
+          vx: Math.cos(angle) * speed * 0.80,
+          vy: Math.sin(angle) * speed * 1.18,
+          life: 0,
+          maxLife: isWillow ? (1.7 + Math.random() * 0.9) : (1.1 + Math.random() * 0.7),
+          color,
+          ch: Math.random() > 0.45 ? '*' : (Math.random() > 0.5 ? '+' : 'o')
+        });
+      }
+      // Bright inner core ring
+      for (let i = 0; i < 18; i++) {
+        const angle = (Math.PI * 2 * i) / 18;
+        fwParticles.push({
+          x: rx,
+          y: ry,
+          vx: Math.cos(angle) * 0.06,
+          vy: Math.sin(angle) * 0.09,
+          life: 0,
+          maxLife: 0.8 + Math.random() * 0.3,
+          color: '#ffffff',
+          ch: '@'
+        });
+      }
+    }
+
+    function updateFireworks(dt) {
+      fwSpawnTimer -= dt;
+      if (fwSpawnTimer <= 0) {
+        const burstBatch = 2 + (Math.random() < 0.5 ? 1 : 0);
+        for (let b = 0; b < burstBatch; b++) spawnFirework();
+        fwSpawnTimer = 0.28 + Math.random() * 0.42;
+      }
+
+      for (let i = fwRockets.length - 1; i >= 0; i--) {
+        const rk = fwRockets[i];
+        rk.trail.push({ x: rk.x, y: rk.y });
+        if (rk.trail.length > 8) rk.trail.shift();
+
+        rk.x += rk.vx * dt;
+        rk.y += rk.vy * dt;
+        rk.vy += 0.24 * dt;
+
+        if (rk.y <= rk.destY || rk.vy >= -0.02) {
+          explodeFirework(rk.x, rk.y, rk.palette);
+          fwRockets.splice(i, 1);
+        }
+      }
+
+      for (let i = fwParticles.length - 1; i >= 0; i--) {
+        const p = fwParticles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          fwParticles.splice(i, 1);
+          continue;
+        }
+        p.vx *= Math.pow(0.28, dt);
+        p.vy *= Math.pow(0.32, dt);
+        p.vy += 0.14 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      }
+    }
+
+    // Hitboxes updated each frame
+    let giftHitboxes = [];
+    let celestialHitbox = { x: 0, y: 0, r: 0 };
+
+    const TREE_CHARS = '.,:;~+*#%@&';
+    const SKY_CHARS_NIGHT = '.,:`\'';
+    const SKY_CHARS_DAY = '.,:`~';
+
+    function hash2(x, y) {
+      const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    // Snowflakes
+    const snowflakes = [];
+    for (let i = 0; i < 280; i++) {
+      snowflakes.push({
+        x: Math.random(),
+        y: Math.random(),
+        speed: 0.014 + Math.random() * 0.042,
+        drift: Math.random() * Math.PI * 2,
+        ch: Math.random() > 0.62 ? '*' : (Math.random() > 0.36 ? '+' : '.')
+      });
+    }
+
+    // Hanging gifts anchored to tree branches
+    const gifts = [
+      { ax: -0.22, ay: 0.35, stringLen: 0.085, phase: 0.0, freq: 1.9,  amp: 0.27, color: 'red',    ribbon: 'gold',  w: 11, h: 7, opened: false },
+      { ax:  0.22, ay: 0.33, stringLen: 0.095, phase: 1.4, freq: 1.7,  amp: 0.29, color: 'gold',   ribbon: 'red',   w: 11, h: 7, opened: false },
+      { ax: -0.35, ay: 0.58, stringLen: 0.085, phase: 2.6, freq: 1.6,  amp: 0.25, color: 'blue',   ribbon: 'cream', w: 13, h: 8, opened: false },
+      { ax:  0.02, ay: 0.52, stringLen: 0.075, phase: 3.7, freq: 2.0,  amp: 0.24, color: 'pink',   ribbon: 'gold',  w: 11, h: 7, opened: false },
+      { ax:  0.34, ay: 0.62, stringLen: 0.09,  phase: 0.8, freq: 1.75, amp: 0.27, color: 'purple', ribbon: 'cream', w: 13, h: 8, opened: false },
+      { ax: -0.17, ay: 0.77, stringLen: 0.08,  phase: 4.9, freq: 1.85, amp: 0.23, color: 'red',    ribbon: 'cream', w: 13, h: 8, opened: false },
+      { ax:  0.20, ay: 0.78, stringLen: 0.08,  phase: 2.1, freq: 1.55, amp: 0.25, color: 'teal',   ribbon: 'gold',  w: 11, h: 7, opened: false }
+    ];
+
+    // =========================================================
+    // 3) XỬ LÝ THỜI GIAN: NGÀY / CHIỀU / ĐÊM
+    // =========================================================
+    function resolvePhase() {
+      const now = new Date();
+      const hour = now.getHours() + now.getMinutes() / 60;
+
+      let phase = timeMode;
+      if (phase === 'auto') {
+        if (hour >= 6 && hour < 16.5) phase = 'day';
+        else if (hour >= 16.5 && hour < 18.75) phase = 'dusk';
+        else phase = 'night';
+      }
+
+      document.body.classList.remove('mode-day', 'mode-dusk', 'mode-night');
+      document.body.classList.add(`mode-${phase}`);
+      currentPhase = phase;
+      return phase;
+    }
+
+    function getPalette(phase) {
+      if (phase === 'day') {
+        return {
+          bgTop: '#7cc5f8',
+          bgMid: '#b6e0fe',
+          bgBot: '#eef7ff',
+          sky: 'rgba(255, 255, 255, 0.26)',
+          skyStar: 'rgba(255, 250, 210, 0.78)',
+          sunCore: '#fef08a',
+          sunRay: '#f59e0b',
+          sunHalo: 'rgba(253, 224, 71, 0.28)',
+          treeDeep: '#0f4c2f',
+          treeDark: '#166534',
+          treeMid: '#1f8a54',
+          treeLight: '#36b36f',
+          treeTip: '#bbf7d0',
+          trunk: '#7c4a26',
+          star: '#d97706',
+          starGlow: '#f59e0b',
+          string: '#334155',
+          snow: '#ffffff',              // Ban ngày: tuyết rơi sáng rõ
+          ground: '#94a3b8',
+          groundTop: '#ffffff',
+          lightsOn: false,              // Ban ngày không cần bật đèn nháy sáng chói
+          lightsAlpha: 0,
+          ornaments: ['#dc2626', '#d97706', '#2563eb', '#db2777'],
+          glowColor: 'rgba(253, 224, 71, 0.0)',
+          giftColors: {
+            red: '#dc2626',
+            gold: '#d97706',
+            blue: '#2563eb',
+            pink: '#db2777',
+            purple: '#7c3aed',
+            teal: '#0d9488',
+            cream: '#fffbeb'
+          }
+        };
+      }
+
+      if (phase === 'dusk') {
+        return {
+          bgTop: '#1e1b4b',
+          bgMid: '#6d3b6e',
+          bgBot: '#f59e6c',
+          sky: 'rgba(255, 215, 180, 0.14)',
+          skyStar: 'rgba(254, 240, 138, 0.85)',
+          sunCore: '#fde68a',
+          sunRay: '#fb923c',
+          sunHalo: 'rgba(251, 146, 60, 0.26)',
+          treeDeep: '#0c3b25',
+          treeDark: '#14532d',
+          treeMid: '#1f7a4c',
+          treeLight: '#34d399',
+          treeTip: '#a7f3d0',
+          trunk: '#6e4226',
+          star: '#fef08a',
+          starGlow: '#fb923c',
+          string: '#e2e8f0',
+          snow: 'rgba(241, 245, 249, 0.72)', // Hoàng hôn: tuyết dịu nhẹ
+          ground: '#64748b',
+          groundTop: '#f1d5c8',
+          lightsOn: true,
+          lightsAlpha: 0.75,
+          ornaments: ['#ff595e', '#ffca3a', '#38bdf8', '#f472b6', '#c084fc'],
+          glowColor: 'rgba(253, 224, 71, 0.14)',
+          giftColors: {
+            red: '#ef4444',
+            gold: '#f59e0b',
+            blue: '#38bdf8',
+            pink: '#f472b6',
+            purple: '#a78bfa',
+            teal: '#2dd4bf',
+            cream: '#fef3c7'
+          }
+        };
+      }
+
+      // Night
+      return {
+        bgTop: '#03060f',
+        bgMid: '#070d1e',
+        bgBot: '#0f1b33',
+        sky: 'rgba(100, 116, 139, 0.22)',
+        skyStar: 'rgba(226, 232, 240, 0.88)',
+        sunCore: '#fef9c3', // used for moon
+        sunRay: '#cbd5e1',
+        sunHalo: 'rgba(226, 232, 240, 0.12)',
+        treeDeep: '#0b3822',
+        treeDark: '#114d30',
+        treeMid: '#1b7a4a',
+        treeLight: '#2fc97d',
+        treeTip: '#86efac',
+        trunk: '#8f5932',
+        star: '#fef08a',
+        starGlow: '#facc15',
+        string: '#cbd5e1',
+        snow: 'rgba(186, 210, 235, 0.45)', // Ban đêm: tuyết rơi màu nhẹ dịu mắt
+        ground: '#475569',
+        groundTop: '#94a3b8',
+        lightsOn: true,                    // Ban đêm: bật full đèn trang trí phát sáng
+        lightsAlpha: 1,
+        ornaments: ['#ff595e', '#ffca3a', '#38bdf8', '#f472b6', '#c084fc'],
+        glowColor: 'rgba(250, 204, 21, 0.20)',
+        giftColors: {
+          red: '#ef4444',
+          gold: '#f59e0b',
+          blue: '#38bdf8',
+          pink: '#f472b6',
+          purple: '#a78bfa',
+          teal: '#2dd4bf',
+          cream: '#fef3c7'
+        }
+      };
+    }
+
+    // Gift modal handlers (sequential 1 → 7, disappearing each gift after reading, then final letter)
+    function openGift(giftIndex) {
+      if (gifts[giftIndex].opened || nextMessageIndex >= GIFT_MESSAGES.length) return;
+      activeGiftIndex = giftIndex;
+      showingFinal = false;
+
+      const data = GIFT_MESSAGES[nextMessageIndex];
+      modalCard.classList.remove('is-final');
+      modalTitle.textContent = data.title;
+      modalMsg.innerHTML = data.paragraphs.map((p) => `<p>${p}</p>`).join('');
+      modalCard.scrollTop = 0;
+      modalClose.textContent = nextMessageIndex === GIFT_MESSAGES.length - 1 ? 'Gấp thư lại' : 'Gấp thư & mở tiếp';
+      modal.classList.add('open');
+    }
+
+    function openFinalLetter() {
+      showingFinal = true;
+      activeGiftIndex = -1;
+      modalCard.classList.add('is-final');
+      modalTitle.textContent = 'ANH KỂ EM NGHE';
+      modalMsg.innerHTML = [
+        '<p class="series-line">Series: Hành trình tìm kiếm bản thân</p>',
+        '<p class="italic-line">Gửi em — trong những ngày cuối cùng của một năm cũ, khi Giáng sinh vừa ghé qua, sinh nhật em trở thành một dấu mốc đáng nhớ, và một năm mới đang lặng lẽ đến gần.</p>',
+        '<p class="italic-line">Anh kể em nghe — không phải để em tìm thấy một phiên bản hoàn hảo của chính mình, mà để em biết rằng ngay cả khi chưa tìm thấy, em vẫn luôn là một người đáng quý.</p>',
+        '<p class="closing-wish">Chúc mừng sinh nhật em. Merry Christmas. Và chúc em một năm mới thật dịu dàng.</p>',
+        '<p class="love-signoff">Anh yêu em.</p>'
+      ].join('');
+      modalCard.scrollTop = 0;
+      modalClose.textContent = 'Gấp thư';
+      modal.classList.add('open');
+    }
+
+    function closeModal() {
+      if (!modal.classList.contains('open')) return;
+      modal.classList.remove('open');
+
+      if (!showingFinal && activeGiftIndex !== -1) {
+        gifts[activeGiftIndex].opened = true;
+        activeGiftIndex = -1;
+        nextMessageIndex++;
+
+        if (nextMessageIndex >= GIFT_MESSAGES.length) {
+          sceneMode = 'fireworks';
+          fwRockets.length = 0;
+          fwParticles.length = 0;
+          spawnFirework(0.18, 0.22);
+          spawnFirework(0.38, 0.16);
+          spawnFirework(0.58, 0.20);
+          spawnFirework(0.76, 0.26);
+          spawnFirework(0.88, 0.18);
+          setTimeout(openFinalLetter, 420);
+        }
+      }
+    }
+
+    modalClose.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    function isOverCelestial(x, y) {
+      return Math.hypot(x - celestialHitbox.x, y - celestialHitbox.y) <= celestialHitbox.r;
+    }
+
+    function findGiftAt(x, y) {
+      for (let i = giftHitboxes.length - 1; i >= 0; i--) {
+        const hb = giftHitboxes[i];
+        if (x >= hb.x1 && x <= hb.x2 && y >= hb.y1 && y <= hb.y2) {
+          return hb.index;
+        }
+      }
+      return -1;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (sceneMode === 'fireworks') {
+        canvas.style.cursor = 'pointer';
+        return;
+      }
+      if (sceneMode === 'cake') {
+        canvas.style.cursor = 'pointer';
+        return;
+      }
+      canvas.style.cursor = (isOverCelestial(x, y) || findGiftAt(x, y) !== -1) ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      // Ở màn bánh sinh nhật: chạm để thổi tắt / thắp lại nến
+      if (sceneMode === 'cake') {
+        candlesLit = !candlesLit;
+        return;
+      }
+
+      // Ở màn pháo hoa: ấn mặt trăng -> hiện bánh sinh nhật; ấn trời -> bắn thêm pháo hoa
+      if (sceneMode === 'fireworks') {
+        if (isOverCelestial(x, y)) {
+          sceneMode = 'cake';
+          candlesLit = true;
+          initCakeConfetti();
+          return;
+        }
+        spawnFirework(x / rect.width, Math.min(0.46, y / rect.height));
+        return;
+      }
+
+      // Ấn mặt trăng (đêm) -> sáng, mặt trời sáng -> chiều, mặt trời chiều -> tối
+      if (isOverCelestial(x, y)) {
+        if (currentPhase === 'night') timeMode = 'day';
+        else if (currentPhase === 'day') timeMode = 'dusk';
+        else timeMode = 'night';
+        return;
+      }
+
+      const gi = findGiftAt(x, y);
+      if (gi !== -1) {
+        openGift(gi);
+      }
+    });
+
+    // Resize & Grid calculation
+    let cachedW = 0, cachedH = 0;
+    let gridCols = 0, gridRows = 0, cellW = 0, cellH = 0, fontSize = 6;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    function computeGrid(w, h) {
+      const aspect = 0.60;
+      cellH = Math.sqrt((w * h) / (TARGET_CELLS * aspect));
+      cellH = Math.max(3.8, Math.min(11, cellH));
+      cellW = cellH * aspect;
+      fontSize = cellH * 1.05;
+      gridCols = Math.floor(w / cellW);
+      gridRows = Math.floor(h / cellH);
+      cachedW = w;
+      cachedH = h;
+    }
+
+    // =========================================================
+    // 4B) MÀN PHÁO HOA & HỒ NƯỚC BUỔI TỐI (ASCII)
+    // =========================================================
+    function drawFireworksScene(t, dt, w, h, cols, rows) {
+      updateFireworks(dt);
+      document.body.classList.remove('mode-day', 'mode-dusk');
+      document.body.classList.add('mode-night');
+
+      const horizonRow = Math.floor(rows * 0.67);
+      const horizonY = horizonRow * cellH;
+
+      // Sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+      skyGrad.addColorStop(0, '#02040a');
+      skyGrad.addColorStop(0.6, '#050b1a');
+      skyGrad.addColorStop(1, '#0d1930');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, horizonY);
+
+      // Night lake gradient
+      const lakeGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+      lakeGrad.addColorStop(0, '#071226');
+      lakeGrad.addColorStop(0.5, '#040a17');
+      lakeGrad.addColorStop(1, '#02050c');
+      ctx.fillStyle = lakeGrad;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      const total = cols * rows;
+      const chBuf = new Array(total);
+      const colBuf = new Array(total);
+
+      function setCell(c, r, ch, color) {
+        const ic = Math.round(c);
+        const ir = Math.round(r);
+        if (ic < 0 || ic >= cols || ir < 0 || ir >= rows) return;
+        const idx = ir * cols + ic;
+        chBuf[idx] = ch;
+        colBuf[idx] = color;
+      }
+
+      // 1. Starry sky texture
+      for (let r = 0; r < horizonRow; r++) {
+        const rowHash = r * 1.37;
+        for (let c = 0; c < cols; c++) {
+          const rnd = hash2(c, r);
+          const idx = r * cols + c;
+          if (rnd > 0.990) {
+            const twinkle = Math.sin(t * 2.3 + c * 0.7 + rowHash);
+            chBuf[idx] = twinkle > 0.25 ? '*' : '+';
+            colBuf[idx] = twinkle > 0.5 ? '#f8fafc' : '#94a3b8';
+          } else {
+            chBuf[idx] = SKY_CHARS_NIGHT[Math.floor(rnd * SKY_CHARS_NIGHT.length)];
+            colBuf[idx] = 'rgba(100, 116, 139, 0.22)';
+          }
+        }
+      }
+
+      // 2. Rippling night lake base texture
+      for (let r = horizonRow; r < rows; r++) {
+        const depth = (r - horizonRow) / Math.max(1, rows - horizonRow);
+        for (let c = 0; c < cols; c++) {
+          const wave = Math.sin(c * 0.14 + t * 1.6 + r * 0.55) + Math.cos(c * 0.07 - t * 1.1 + r * 0.3);
+          const ch = wave > 0.8 ? '~' : (wave > -0.3 ? '-' : (wave > -1.1 ? '=' : '.'));
+          const alpha = (0.16 + depth * 0.14).toFixed(2);
+          colBuf[r * cols + c] = `rgba(96, 132, 184, ${alpha})`;
+          chBuf[r * cols + c] = ch;
+        }
+      }
+
+      // 3. Horizon shoreline + land banks (left & right hills/peninsulas) + lakeside houses
+      const windowGlowDots = [];
+      function drawHouse(hc, baseR, hw, hh, roofH, hasChimney) {
+        // Walls
+        for (let r = baseR - hh; r <= baseR; r++) {
+          for (let c = hc - hw; c <= hc + hw; c++) {
+            const isEdge = c === hc - hw || c === hc + hw;
+            setCell(c, r, isEdge ? '|' : '#', isEdge ? '#1e293b' : '#0f172a');
+          }
+        }
+        // Pitched roof
+        for (let i = 0; i <= roofH; i++) {
+          const rw = Math.round(hw + 1 - (i / Math.max(1, roofH)) * (hw + 1));
+          const r = baseR - hh - 1 - i;
+          for (let c = hc - rw; c <= hc + rw; c++) {
+            const ch = c === hc - rw ? '/' : (c === hc + rw ? '\\' : '^');
+            setCell(c, r, ch, '#1f2937');
+          }
+        }
+        // Chimney
+        if (hasChimney) {
+          const chC = hc + Math.floor(hw * 0.5);
+          const chR = baseR - hh - roofH;
+          setCell(chC, chR, 'H', '#1e293b');
+          setCell(chC, chR - 1, 'H', '#334155');
+          // Gentle chimney smoke
+          for (let s = 1; s <= 3; s++) {
+            const sx = chC + Math.sin(t * 1.4 + s * 0.9) * 1.2 + s * 0.35;
+            setCell(sx, chR - 1 - s, s === 1 ? 's' : '.', 'rgba(148, 163, 184, 0.45)');
+          }
+        }
+        // Warm glowing windows + lake reflection
+        const winCols = hw >= 5 ? [-Math.floor(hw * 0.5), Math.floor(hw * 0.5)] : [0];
+        const winR = baseR - Math.max(1, Math.floor(hh * 0.45));
+        for (const ox of winCols) {
+          const flicker = 0.85 + 0.15 * Math.sin(t * 2.2 + hc + ox);
+          const wCol = flicker > 0.9 ? '#fef08a' : '#facc15';
+          for (let dr = 0; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              setCell(hc + ox + dc, winR + dr, '=', wCol);
+            }
+          }
+          windowGlowDots.push((hc + ox) * cellW, winR * cellH, wCol);
+          // Warm shimmer reflected in water below
+          const refBase = horizonRow + 2;
+          for (let k = 0; k < 5; k++) {
+            const rr = refBase + k * 1.5;
+            const rip = Math.sin(t * 2.5 + rr * 0.9 + hc) * 1.4;
+            setCell(hc + ox + rip, rr, k % 2 === 0 ? '~' : '-', 'rgba(250, 204, 21, 0.42)');
+          }
+        }
+      }
+
+      // Land strips / rolling banks on left, middle island, and right
+      for (let c = 0; c < cols; c++) {
+        const u = c / Math.max(1, cols);
+        let bankH = 0;
+        if (u < 0.28) {
+          bankH = Math.round(Math.pow(1 - u / 0.28, 0.85) * 4.5 + Math.sin(c * 0.12) * 0.7);
+        } else if (u > 0.70) {
+          bankH = Math.round(Math.pow((u - 0.70) / 0.30, 0.85) * 4.8 + Math.cos(c * 0.11) * 0.7);
+        } else if (u > 0.40 && u < 0.54) {
+          const mid = (u - 0.47) / 0.07;
+          bankH = Math.max(0, Math.round((1 - mid * mid) * 2.5));
+        }
+        for (let hIdx = 0; hIdx < bankH; hIdx++) {
+          const r = horizonRow - hIdx;
+          const rnd = hash2(c, r);
+          const ch = hIdx === bankH - 1 ? '_' : (rnd > 0.6 ? '=' : (rnd > 0.3 ? '#' : '%'));
+          setCell(c, r, ch, hIdx === bankH - 1 ? '#1e3a2f' : '#0f1c18');
+        }
+        // Subtle shoreline water line
+        if (bankH === 0) setCell(c, horizonRow, '~', 'rgba(148, 163, 184, 0.38)');
+      }
+
+      // Small pine silhouettes along land banks
+      const bankTrees = [0.04, 0.10, 0.21, 0.25, 0.74, 0.81, 0.92, 0.96];
+      for (const tu of bankTrees) {
+        const tc = Math.floor(tu * cols);
+        const baseR = horizonRow - 2;
+        const th = 4 + Math.floor(hash2(tc, 7) * 3);
+        for (let i = 0; i < th; i++) {
+          const hw = Math.floor(((th - i) / th) * 2.4);
+          for (let dx = -hw; dx <= hw; dx++) {
+            setCell(tc + dx, baseR - i, dx === 0 ? '|' : '^', '#0f2920');
+          }
+        }
+      }
+
+      // Cozy lakeside houses on left bank, center island, and right bank
+      drawHouse(Math.floor(cols * 0.14), horizonRow - 2, 6, 4, 3, true);
+      drawHouse(Math.floor(cols * 0.20), horizonRow - 1, 4, 3, 2, false);
+      drawHouse(Math.floor(cols * 0.47), horizonRow - 1, 5, 3, 2, true);
+      drawHouse(Math.floor(cols * 0.79), horizonRow - 2, 6, 4, 3, true);
+      drawHouse(Math.floor(cols * 0.87), horizonRow - 2, 5, 3, 2, false);
+
+      // 4. Crescent moon (clickable -> birthday cake!) + shimmering reflection on lake
+      const mc = Math.floor(cols * 0.80);
+      const mr = Math.floor(rows * 0.16);
+      const rad = Math.max(4, Math.floor(Math.min(cols, rows) * 0.068));
+      celestialHitbox = { x: mc * cellW, y: mr * cellH, r: (rad + 4.5) * cellH };
+      for (let dr = -rad; dr <= rad; dr++) {
+        for (let dc = -rad * 1.7; dc <= rad * 1.7; dc++) {
+          const d1 = Math.hypot(dc / 1.6, dr);
+          const d2 = Math.hypot((dc / 1.6) - rad * 0.45, dr + rad * 0.18);
+          if (d1 <= rad && d2 >= rad * 0.78) {
+            setCell(mc + dc, mr + dr, d1 < rad * 0.7 ? '@' : '(', '#fef9c3');
+            const refR = horizonRow + (horizonRow - (mr + dr)) * 0.42;
+            const ripple = Math.sin(t * 2.4 + refR * 0.9) * 1.8;
+            if (refR < rows && Math.random() > 0.22) {
+              setCell(mc + dc + ripple, refR, d1 < rad * 0.7 ? '~' : '-', 'rgba(254, 249, 195, 0.36)');
+            }
+          }
+        }
+      }
+
+      // 5. Rocket trails + reflections
+      for (const rk of fwRockets) {
+        const rc = rk.x * cols;
+        const rr = rk.y * rows;
+        setCell(rc, rr, '^', '#ffffff');
+        for (let i = 0; i < rk.trail.length; i++) {
+          const tr = rk.trail[i];
+          setCell(tr.x * cols, tr.y * rows, i > rk.trail.length - 3 ? '|' : ':', rk.palette[1]);
+          const refR = horizonRow + (horizonRow - tr.y * rows) * 0.48;
+          if (refR < rows && i % 2 === 0) {
+            const ripple = Math.sin(t * 3 + refR * 1.1) * 1.4;
+            setCell(tr.x * cols + ripple, refR, '.', rk.palette[1]);
+          }
+        }
+      }
+
+      // 6. Firework burst particles + water reflections
+      const glowDots = [];
+      for (const p of fwParticles) {
+        const frac = p.life / p.maxLife;
+        const pc = p.x * cols;
+        const pr = p.y * rows;
+        if (pr >= horizonRow) continue;
+
+        const ch = frac > 0.75 ? '.' : (frac > 0.45 ? '+' : p.ch);
+        setCell(pc, pr, ch, p.color);
+        if (frac < 0.4 && glowDots.length < 70 && Math.random() < 0.35) {
+          glowDots.push(pc * cellW, pr * cellH, p.color);
+        }
+
+        // Reflection mirrored across horizon onto the night lake
+        const distFromHorizon = horizonRow - pr;
+        const refR = horizonRow + distFromHorizon * 0.48;
+        if (refR < rows && Math.random() > frac * 0.65) {
+          const ripple = Math.sin(t * 3.2 + refR * 1.15 + pc * 0.08) * (1.2 + frac * 2.4);
+          setCell(pc + ripple, refR, frac > 0.5 ? '.' : '~', p.color);
+        }
+      }
+
+      // Soft ambient glow behind active bursts & warm house windows
+      if (windowGlowDots.length > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.20;
+        for (let i = 0; i < windowGlowDots.length; i += 3) {
+          ctx.fillStyle = windowGlowDots[i + 2];
+          ctx.beginPath();
+          ctx.arc(windowGlowDots[i], windowGlowDots[i + 1], cellH * 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (glowDots.length > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        for (let i = 0; i < glowDots.length; i += 3) {
+          ctx.fillStyle = glowDots[i + 2];
+          ctx.beginPath();
+          ctx.arc(glowDots[i], glowDots[i + 1], cellH * 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Render bucketed by color for fast 60 FPS
+      const buckets = new Map();
+      for (let r = 0; r < rows; r++) {
+        const y = r * cellH;
+        const rowOff = r * cols;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOff + c;
+          const ch = chBuf[idx];
+          if (!ch) continue;
+          const color = colBuf[idx];
+          let arr = buckets.get(color);
+          if (!arr) {
+            arr = [];
+            buckets.set(color, arr);
+          }
+          arr.push(ch, c * cellW, y);
+        }
+      }
+
+      ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.textBaseline = 'top';
+      for (const [color, arr] of buckets) {
+        ctx.fillStyle = color;
+        for (let i = 0; i < arr.length; i += 3) {
+          ctx.fillText(arr[i], arr[i + 1], arr[i + 2]);
+        }
+      }
+    }
+
+    // =========================================================
+    // 4C) MÀN BÁNH SINH NHẬT (ASCII) — hiện khi ấn mặt trăng
+    // =========================================================
+    function drawCakeScene(t, w, h, cols, rows) {
+      document.body.classList.remove('mode-day', 'mode-dusk');
+      document.body.classList.add('mode-night');
+
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      bg.addColorStop(0, candlesLit ? '#261428' : '#120d1a');
+      bg.addColorStop(0.55, '#0b0e1e');
+      bg.addColorStop(1, '#03050c');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const total = cols * rows;
+      const chBuf = new Array(total);
+      const colBuf = new Array(total);
+
+      function setCell(c, r, ch, color) {
+        const ic = Math.round(c);
+        const ir = Math.round(r);
+        if (ic < 0 || ic >= cols || ir < 0 || ir >= rows) return;
+        const idx = ir * cols + ic;
+        chBuf[idx] = ch;
+        colBuf[idx] = color;
+      }
+
+      // Soft starry / confetti sky
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const rnd = hash2(c, r);
+          const idx = r * cols + c;
+          if (rnd > 0.992) {
+            const tw = Math.sin(t * 2.2 + c * 0.7 + r);
+            chBuf[idx] = tw > 0.3 ? '*' : '+';
+            colBuf[idx] = tw > 0.55 ? '#fef3c7' : '#94a3b8';
+          } else {
+            chBuf[idx] = SKY_CHARS_NIGHT[Math.floor(rnd * SKY_CHARS_NIGHT.length)];
+            colBuf[idx] = 'rgba(148, 163, 184, 0.14)';
+          }
+        }
+      }
+
+      for (const cf of cakeConfetti) {
+        const cy = (cf.y + t * cf.speed) % 1;
+        const cx = (cf.x + Math.sin(t * 1.1 + cf.drift) * 0.025 + 10) % 1;
+        setCell(cx * cols, cy * rows, cf.ch, cf.color);
+      }
+
+      // Warm candle glow behind top of cake
+      const cx = Math.floor(cols * 0.5);
+      const baseRow = Math.floor(rows * 0.80);
+      const s = Math.max(0.75, Math.min(1.35, Math.min(cols / 180, rows / 76)));
+
+      if (candlesLit) {
+        const halo = ctx.createRadialGradient(
+          cx * cellW, (baseRow - Math.round(28 * s)) * cellH, 6,
+          cx * cellW, (baseRow - Math.round(28 * s)) * cellH, Math.min(w, h) * 0.34
+        );
+        halo.addColorStop(0, 'rgba(253, 224, 71, 0.28)');
+        halo.addColorStop(0.45, 'rgba(251, 146, 60, 0.10)');
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Helper to draw one frosted cake tier
+      function drawTier(centerC, bottomR, hw, hh, bodyCol, stripeCol, icingCol) {
+        for (let r = bottomR - hh; r <= bottomR; r++) {
+          const isTop = r === bottomR - hh;
+          const isBot = r === bottomR;
+          for (let c = centerC - hw; c <= centerC + hw; c++) {
+            const isEdge = c === centerC - hw || c === centerC + hw;
+            const relR = r - (bottomR - hh);
+            const drip = Math.round(1.4 + 1.4 * Math.sin(c * 0.55));
+            if (isTop) {
+              setCell(c, r, '_', icingCol);
+            } else if (relR <= drip) {
+              setCell(c, r, relR === drip ? 'o' : '~', icingCol);
+            } else if (isBot) {
+              setCell(c, r, '=', icingCol);
+            } else if (isEdge) {
+              setCell(c, r, '|', icingCol);
+            } else if (relR === Math.floor(hh * 0.58)) {
+              setCell(c, r, (c % 2 === 0) ? '*' : '=', stripeCol);
+            } else {
+              const ch = (hash2(c, r) > 0.92) ? 'o' : ((c + r) % 2 === 0 ? '#' : '%');
+              const col = ch === 'o' ? '#fef08a' : bodyCol;
+              setCell(c, r, ch, col);
+            }
+          }
+        }
+      }
+
+      // Platter / table base
+      const plateHW = Math.round(38 * s);
+      for (let c = cx - plateHW; c <= cx + plateHW; c++) {
+        setCell(c, baseRow + 1, '=', '#e2e8f0');
+        if (Math.abs(c - cx) < plateHW - 4) setCell(c, baseRow + 2, '-', '#94a3b8');
+      }
+
+      // Three lush tiers
+      const h1 = Math.round(10 * s), w1 = Math.round(31 * s);
+      const h2 = Math.round(9 * s),  w2 = Math.round(23 * s);
+      const h3 = Math.round(8 * s),  w3 = Math.round(15 * s);
+
+      drawTier(cx, baseRow, w1, h1, '#be185d', '#f472b6', '#fff7ed');
+      const tier2Bot = baseRow - h1 - 1;
+      drawTier(cx, tier2Bot, w2, h2, '#db2777', '#fde047', '#fffbeb');
+      const tier3Bot = tier2Bot - h2 - 1;
+      drawTier(cx, tier3Bot, w3, h3, '#f472b6', '#fef08a', '#ffffff');
+
+      // Decorative berries / cherries along tier edges
+      const berryRow = tier3Bot - h3;
+      for (let bx = -w3 + 2; bx <= w3 - 2; bx += 5) {
+        setCell(cx + bx, berryRow, '@', '#ef4444');
+        setCell(cx + bx, berryRow - 1, '.', '#bbf7d0');
+      }
+
+      // Candles on top tier
+      const candleTopBase = tier3Bot - h3 - 1;
+      const candleOffsets = [-Math.round(9 * s), -Math.round(4.5 * s), 0, Math.round(4.5 * s), Math.round(9 * s)];
+      const candleColors = ['#38bdf8', '#fde047', '#f472b6', '#34d399', '#a78bfa'];
+      const candleH = Math.round(6 * s);
+
+      for (let i = 0; i < candleOffsets.length; i++) {
+        const cc = cx + candleOffsets[i];
+        const col = candleColors[i % candleColors.length];
+        for (let r = candleTopBase - candleH; r <= candleTopBase; r++) {
+          setCell(cc, r, r % 2 === 0 ? '|' : '#', col);
+        }
+        const wickR = candleTopBase - candleH - 1;
+        setCell(cc, wickR, '|', '#cbd5e1');
+
+        if (candlesLit) {
+          const sway = Math.sin(t * 7.5 + i * 1.7) * 0.65;
+          setCell(cc + sway, wickR - 1, '(', '#fb923c');
+          setCell(cc + sway, wickR - 1, '@', '#fef08a');
+          setCell(cc + sway * 1.3, wickR - 2, '*', Math.sin(t * 10 + i) > 0 ? '#fef08a' : '#fb923c');
+          setCell(cc + sway * 1.5, wickR - 3, '^', '#f97316');
+        } else {
+          // Soft curling smoke wisps after blowing out candles
+          for (let sm = 1; sm <= 4; sm++) {
+            const sx = cc + Math.sin(t * 2.1 + sm * 0.9 + i) * (0.9 + sm * 0.35);
+            setCell(sx, wickR - sm, sm < 3 ? 's' : '.', 'rgba(203, 213, 225, 0.42)');
+          }
+        }
+      }
+
+      // Render ASCII cake
+      const buckets = new Map();
+      for (let r = 0; r < rows; r++) {
+        const y = r * cellH;
+        const rowOff = r * cols;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOff + c;
+          const ch = chBuf[idx];
+          if (!ch) continue;
+          const color = colBuf[idx];
+          let arr = buckets.get(color);
+          if (!arr) {
+            arr = [];
+            buckets.set(color, arr);
+          }
+          arr.push(ch, c * cellW, y);
+        }
+      }
+
+      ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.textBaseline = 'top';
+      for (const [color, arr] of buckets) {
+        ctx.fillStyle = color;
+        for (let i = 0; i < arr.length; i += 3) {
+          ctx.fillText(arr[i], arr[i + 1], arr[i + 2]);
+        }
+      }
+
+      // Gentle greeting title above the cake
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const titleSize = Math.max(20, Math.min(34, Math.floor(w * 0.036)));
+      ctx.font = `italic 700 ${titleSize}px Georgia, "Times New Roman", serif`;
+      ctx.fillStyle = '#fef3c7';
+      ctx.shadowColor = 'rgba(251, 146, 60, 0.55)';
+      ctx.shadowBlur = 16;
+      ctx.fillText('Chúc mừng sinh nhật em', w * 0.5, h * 0.14);
+      ctx.restore();
+    }
+
+    // =========================================================
+    // 4) VÒNG LẶP VẼ CHÍNH (60 FPS)
+    // =========================================================
+    function drawFrame(now) {
+      const t = now * 0.001;
+      const dt = lastTime ? Math.min(0.05, t - lastTime) : 0.016;
+      lastTime = t;
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (w < 10 || h < 10) {
+        requestAnimationFrame(drawFrame);
+        return;
+      }
+
+      if (Math.abs(w - cachedW) > 1 || Math.abs(h - cachedH) > 1) {
+        computeGrid(w, h);
+      }
+
+      const cols = gridCols;
+      const rows = gridRows;
+
+      if (sceneMode === 'cake') {
+        drawCakeScene(t, w, h, cols, rows);
+        requestAnimationFrame(drawFrame);
+        return;
+      }
+
+      if (sceneMode === 'fireworks') {
+        drawFireworksScene(t, dt, w, h, cols, rows);
+        requestAnimationFrame(drawFrame);
+        return;
+      }
+
+      const phase = resolvePhase();
+      const pal = getPalette(phase);
+      const windStrength = WIND_STRENGTH;
+
+      // Sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, pal.bgTop);
+      skyGrad.addColorStop(0.58, pal.bgMid);
+      skyGrad.addColorStop(1, pal.bgBot);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft sunlight glow (day / dusk) or moonlight / tree halo (night)
+      if (phase === 'day' || phase === 'dusk') {
+        const sunPxX = phase === 'day' ? w * 0.80 : w * 0.78;
+        const sunPxY = phase === 'day' ? h * 0.20 : h * 0.44;
+        const sunR = Math.min(w, h) * (phase === 'day' ? 0.36 : 0.42);
+        const halo = ctx.createRadialGradient(sunPxX, sunPxY, 4, sunPxX, sunPxY, sunR);
+        halo.addColorStop(0, pal.sunHalo);
+        halo.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, w, h);
+
+        // Diagonal gentle sunbeams in daylight
+        if (phase === 'day') {
+          ctx.save();
+          ctx.globalAlpha = 0.09 + 0.02 * Math.sin(t * 0.8);
+          ctx.fillStyle = '#fef9c3';
+          for (let i = 0; i < 4; i++) {
+            const offset = i * w * 0.14 + Math.sin(t * 0.4 + i) * 18;
+            ctx.beginPath();
+            ctx.moveTo(sunPxX + offset * 0.15, 0);
+            ctx.lineTo(sunPxX + offset * 0.15 + w * 0.06, 0);
+            ctx.lineTo(w * 0.15 + offset, h);
+            ctx.lineTo(w * 0.02 + offset, h);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      } else {
+        // Cozy warm ambient glow behind the Christmas tree at night
+        const treeHalo = ctx.createRadialGradient(
+          w * 0.5, h * 0.48, Math.min(w, h) * 0.04,
+          w * 0.5, h * 0.48, Math.min(w, h) * 0.42
+        );
+        treeHalo.addColorStop(0, pal.glowColor);
+        treeHalo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = treeHalo;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Character buffers
+      const total = cols * rows;
+      const chBuf = new Array(total);
+      const colBuf = new Array(total);
+      let drawnCount = 0;
+
+      function setCell(c, r, ch, color) {
+        const ic = Math.round(c);
+        const ir = Math.round(r);
+        if (ic < 0 || ic >= cols || ir < 0 || ir >= rows) return;
+        const idx = ir * cols + ic;
+        if (!chBuf[idx]) drawnCount++;
+        chBuf[idx] = ch;
+        colBuf[idx] = color;
+      }
+
+      // 0. Full-field micro-ASCII sky texture (ensures 10,000+ chars!)
+      const skyChars = phase === 'day' ? SKY_CHARS_DAY : SKY_CHARS_NIGHT;
+      for (let r = 0; r < rows; r++) {
+        const rowHash = r * 1.37;
+        for (let c = 0; c < cols; c++) {
+          const rnd = hash2(c, r);
+          const idx = r * cols + c;
+          if (phase !== 'day' && rnd > 0.992) {
+            const twinkle = Math.sin(t * 2.2 + c * 0.7 + rowHash);
+            chBuf[idx] = twinkle > 0.25 ? '*' : '+';
+            colBuf[idx] = pal.skyStar;
+          } else {
+            chBuf[idx] = skyChars[Math.floor(rnd * skyChars.length)];
+            colBuf[idx] = pal.sky;
+          }
+          drawnCount++;
+        }
+      }
+
+      // 1. ASCII Sun (day/dusk) or Crescent Moon (night) — clickable to switch time of day
+      if (phase === 'day' || phase === 'dusk') {
+        const sc = Math.floor(cols * (phase === 'day' ? 0.80 : 0.78));
+        const sr = Math.floor(rows * (phase === 'day' ? 0.20 : 0.44));
+        const rad = Math.max(4, Math.floor(Math.min(cols, rows) * 0.085));
+        celestialHitbox = { x: sc * cellW, y: sr * cellH, r: (rad + 4) * cellH };
+        for (let dr = -rad - 3; dr <= rad + 3; dr++) {
+          for (let dc = -(rad + 4) * 1.6; dc <= (rad + 4) * 1.6; dc++) {
+            const dist = Math.hypot(dc / 1.6, dr);
+            if (dist <= rad * 0.9) {
+              setCell(sc + dc, sr + dr, dist < rad * 0.45 ? '@' : '*', pal.sunCore);
+            } else if (dist <= rad + 2.8) {
+              const ang = Math.atan2(dr, dc / 1.6);
+              const ray = Math.sin(ang * 8 + t * 0.8);
+              if (ray > 0.72) {
+                setCell(sc + dc, sr + dr, dist < rad + 1.4 ? '+' : '.', pal.sunRay);
+              }
+            }
+          }
+        }
+      } else {
+        const mc = Math.floor(cols * 0.80);
+        const mr = Math.floor(rows * 0.19);
+        const rad = Math.max(4, Math.floor(Math.min(cols, rows) * 0.075));
+        celestialHitbox = { x: mc * cellW, y: mr * cellH, r: (rad + 4) * cellH };
+        for (let dr = -rad; dr <= rad; dr++) {
+          for (let dc = -rad * 1.7; dc <= rad * 1.7; dc++) {
+            const d1 = Math.hypot(dc / 1.6, dr);
+            const d2 = Math.hypot((dc / 1.6) - rad * 0.45, dr + rad * 0.18);
+            if (d1 <= rad && d2 >= rad * 0.78) {
+              setCell(mc + dc, mr + dr, d1 < rad * 0.7 ? '@' : '(', pal.sunCore);
+            }
+          }
+        }
+      }
+
+      // Tree geometry
+      const cx = cols * 0.5;
+      const topRow = Math.floor(rows * 0.14);
+      const treeHeight = Math.floor(rows * 0.66);
+      const bottomRow = topRow + treeHeight;
+      const maxHalfW = Math.min(cols * 0.30, treeHeight * 0.95);
+
+      // 2. Ground snow drift
+      const groundRow = bottomRow + Math.max(4, Math.floor(rows * 0.06));
+      for (let c = 0; c < cols; c++) {
+        const wave = Math.sin(c * 0.075) * 1.9 + Math.cos(c * 0.035) * 1.3;
+        const rStart = Math.floor(groundRow + wave);
+        for (let r = rStart; r < rows; r++) {
+          const rnd = hash2(c, r);
+          const isTop = r <= rStart + 1;
+          const ch = isTop ? (rnd > 0.5 ? '~' : '_') : (rnd > 0.7 ? '.' : (rnd > 0.35 ? '-' : '='));
+          setCell(c, r, ch, isTop ? pal.groundTop : pal.ground);
+        }
+      }
+
+      // 3. Tree trunk
+      const trunkHalfW = Math.max(3, Math.floor(maxHalfW * 0.12));
+      for (let r = bottomRow; r < groundRow + 2; r++) {
+        for (let c = Math.floor(cx - trunkHalfW); c <= Math.ceil(cx + trunkHalfW); c++) {
+          const ch = (c + r) % 2 === 0 ? '|' : (c % 3 === 0 ? '#' : 'H');
+          setCell(c, r, ch, pal.trunk);
+        }
+      }
+
+      // 4. Multi-tiered micro-ASCII pine tree
+      const tierCount = 4.6;
+      const lightGlowPositions = [];
+      for (let r = topRow; r <= bottomRow; r++) {
+        const v = (r - topRow) / Math.max(1, treeHeight);
+        const tierFrac = (v * tierCount) % 1;
+        const tierWave = 0.74 + 0.32 * Math.pow(tierFrac, 0.7);
+        const halfW = Math.max(1, v * maxHalfW * tierWave);
+
+        const breeze = Math.sin(t * 1.35 - v * 2.2) * (1 - v) * windStrength * 2.2;
+        const cStart = Math.floor(cx - halfW + breeze);
+        const cEnd = Math.ceil(cx + halfW + breeze);
+
+        for (let c = cStart; c <= cEnd; c++) {
+          const dx = (c - (cx + breeze)) / Math.max(1, halfW);
+          if (Math.abs(dx) > 1.0) continue;
+
+          const edge = Math.abs(dx);
+          const noise = hash2(c, r);
+
+          // Sunlit side shifts to right in daytime/dusk
+          const lightBias = phase === 'day' ? dx * 0.28 : (phase === 'dusk' ? dx * 0.22 : dx * -0.18);
+          const shade = 1 - edge * 0.62 + lightBias + (noise - 0.5) * 0.35;
+          const charIdx = Math.max(0, Math.min(TREE_CHARS.length - 1, Math.floor(shade * TREE_CHARS.length)));
+          let ch = TREE_CHARS[charIdx];
+          if (edge > 0.90) ch = dx < 0 ? '/' : '\\';
+
+          let color = pal.treeDeep;
+          if (shade > 0.76) color = pal.treeLight;
+          else if (shade > 0.52) color = pal.treeMid;
+          else if (shade > 0.30) color = pal.treeDark;
+          if (edge > 0.85 && noise > 0.58) color = pal.treeTip;
+
+          // Spiral decorative garland around the tree
+          const garland = Math.sin(v * 24 - dx * 2.9 + Math.sin(t * 0.8) * 0.14);
+          if (garland > 0.935 && edge < 0.95) {
+            if (pal.lightsOn) {
+              const lc = pal.ornaments[Math.floor((r + c * 0.5 + t * 2.4) % pal.ornaments.length)];
+              ch = '*';
+              color = lc;
+            } else {
+              ch = '~';
+              color = pal.treeTip;
+            }
+          }
+
+          // Twinkling decorative lights (glowing brightly at night!)
+          if (noise > 0.966 && edge < 0.92) {
+            if (pal.lightsOn) {
+              const blink = Math.sin(t * (2.4 + noise * 3.8) + c * 1.4 + r * 0.9);
+              if (blink > 0.0) {
+                const lc = pal.ornaments[Math.floor(hash2(r, c) * pal.ornaments.length)];
+                ch = blink > 0.68 ? '@' : 'O';
+                color = lc;
+                if (blink > 0.55 && lightGlowPositions.length < 48) {
+                  lightGlowPositions.push(c * cellW, r * cellH, lc);
+                }
+              }
+            } else {
+              // Subtle matte ornaments during daytime
+              ch = 'o';
+              color = pal.ornaments[Math.floor(hash2(r, c) * pal.ornaments.length)];
+            }
+          }
+
+          setCell(c, r, ch, color);
+        }
+      }
+
+      // 5. Outer fairy light ring wrapping around the tree silhouette at night/dusk
+      if (pal.lightsOn) {
+        const strandCount = 5;
+        for (let s = 0; s < strandCount; s++) {
+          const vBase = 0.16 + (s / strandCount) * 0.72;
+          const numBulbs = 10 + s * 4;
+          for (let b = 0; b <= numBulbs; b++) {
+            const frac = b / numBulbs;
+            const v = vBase + Math.sin(frac * Math.PI) * 0.055;
+            const tierWave = 0.74 + 0.32 * Math.pow((v * tierCount) % 1, 0.7);
+            const halfW = v * maxHalfW * tierWave + 1.4;
+            const breeze = Math.sin(t * 1.35 - v * 2.2) * (1 - v) * windStrength * 2.2;
+            const bc = cx + breeze + (frac * 2 - 1) * halfW;
+            const br = topRow + v * treeHeight;
+            const pulse = Math.sin(t * 3.2 + b * 0.9 + s * 1.5);
+            const lc = pal.ornaments[(b + s) % pal.ornaments.length];
+            setCell(bc, br, pulse > 0.3 ? 'O' : '*', lc);
+          }
+        }
+      }
+
+      // 6. Star on top
+      const starPulse = 0.5 + 0.5 * Math.sin(t * 3.8);
+      const starX = cx + Math.sin(t * 1.35) * windStrength * 2.2;
+      const starY = topRow - 1;
+      for (let sy = -4; sy <= 4; sy++) {
+        for (let sx = -6; sx <= 6; sx++) {
+          const ax = Math.abs(sx) / 1.5;
+          const ay = Math.abs(sy);
+          const d = ax + ay;
+          if (ay === 0 && Math.abs(sx) <= 5) {
+            setCell(starX + sx, starY + sy, Math.abs(sx) <= 1 ? '@' : (Math.abs(sx) % 2 === 0 ? '-' : '+'), d < 2 ? pal.star : pal.starGlow);
+          } else if (sx === 0 && ay <= 4) {
+            setCell(starX + sx, starY + sy, ay <= 1 ? '@' : (ay % 2 === 0 ? '|' : '+'), d < 2 ? pal.star : pal.starGlow);
+          } else if (d <= 2.9 && Math.abs(ax - ay) < 0.9) {
+            setCell(starX + sx, starY + sy, starPulse > 0.45 ? '*' : '+', pal.star);
+          }
+        }
+      }
+
+      // 7. Hanging ASCII Gift Boxes (pendulum physics) — skip opened gifts
+      const newHitboxes = [];
+      for (let gi = 0; gi < gifts.length; gi++) {
+        const g = gifts[gi];
+        if (g.opened) continue;
+        const anchorC = cx + g.ax * maxHalfW * 2.18;
+        const anchorR = topRow + g.ay * treeHeight;
+        const lenRows = Math.max(5, g.stringLen * treeHeight * 1.25);
+
+        const amp = g.amp * (0.35 + windStrength * 1.35);
+        const theta = Math.sin(t * g.freq + g.phase) * amp + Math.sin(t * 0.65 + g.phase) * windStrength * 0.12;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+
+        // String
+        const steps = Math.ceil(lenRows * 1.8);
+        for (let i = 0; i <= steps; i++) {
+          const frac = i / steps;
+          const sc = anchorC + sinT * lenRows * frac * 1.55;
+          const sr = anchorR + cosT * lenRows * frac;
+          const strChar = Math.abs(sinT) < 0.15 ? '|' : (sinT > 0 ? '\\' : '/');
+          setCell(sc, sr, strChar, pal.string);
+        }
+
+        const scale = Math.max(0.7, Math.min(1.25, cols / 180));
+        const hw = Math.max(3, Math.floor((g.w * scale) / 2));
+        const hh = Math.max(2, Math.floor((g.h * scale) / 2));
+        const boxCenterC = anchorC + sinT * (lenRows + hh * 1.1) * 1.55;
+        const boxCenterR = anchorR + cosT * (lenRows + hh * 1.1);
+
+        newHitboxes.push({
+          index: gi,
+          x1: (boxCenterC - hw - 1) * cellW,
+          y1: (boxCenterR - hh - 2) * cellH,
+          x2: (boxCenterC + hw + 1) * cellW,
+          y2: (boxCenterR + hh + 1) * cellH
+        });
+
+        const baseColor = pal.giftColors[g.color];
+        const ribbonColor = pal.giftColors[g.ribbon];
+
+        // Bow on top
+        setCell(boxCenterC - 2, boxCenterR - hh - 1, '(', ribbonColor);
+        setCell(boxCenterC - 1, boxCenterR - hh - 1, 'o', ribbonColor);
+        setCell(boxCenterC,     boxCenterR - hh - 1, '*', ribbonColor);
+        setCell(boxCenterC + 1, boxCenterR - hh - 1, 'o', ribbonColor);
+        setCell(boxCenterC + 2, boxCenterR - hh - 1, ')', ribbonColor);
+
+        for (let lr = -hh; lr <= hh; lr++) {
+          for (let lc = -hw; lc <= hw; lc++) {
+            const isBorderH = lr === -hh || lr === hh;
+            const isBorderV = lc === -hw || lc === hw;
+            const isRibbonV = lc === 0;
+            const isRibbonH = lr === 0;
+
+            let ch = '#';
+            let col = baseColor;
+
+            if (isBorderH && isBorderV) ch = '+';
+            else if (isBorderH) ch = isRibbonV ? '+' : '-';
+            else if (isBorderV) ch = isRibbonH ? '+' : '|';
+            else if (isRibbonV && isRibbonH) { ch = '+'; col = ribbonColor; }
+            else if (isRibbonV) { ch = '|'; col = ribbonColor; }
+            else if (isRibbonH) { ch = '='; col = ribbonColor; }
+            else ch = (Math.abs(lc + lr) % 2 === 0) ? '#' : '%';
+
+            const gc = boxCenterC + lc + lr * sinT * 1.05;
+            const gr = boxCenterR + lr;
+            setCell(gc, gr, ch, col);
+          }
+        }
+      }
+      giftHitboxes = newHitboxes;
+
+      // 8. Falling snow on top (crisp white by day, softer translucent at night)
+      for (const s of snowflakes) {
+        const sy = (s.y + t * s.speed) % 1;
+        const sway = Math.sin(t * (0.85 + windStrength) + s.drift) * (0.015 + windStrength * 0.04);
+        const sx = (s.x + sway + t * windStrength * 0.022 + 10) % 1;
+        setCell(sx * cols, sy * rows, s.ch, pal.snow);
+      }
+
+      // Soft light bokeh halo dots behind glowing tree lights (night/dusk only)
+      if (pal.lightsOn && lightGlowPositions.length > 0) {
+        ctx.save();
+        ctx.globalAlpha = phase === 'night' ? 0.14 : 0.08;
+        for (let i = 0; i < lightGlowPositions.length; i += 3) {
+          ctx.fillStyle = lightGlowPositions[i + 2];
+          ctx.beginPath();
+          ctx.arc(lightGlowPositions[i], lightGlowPositions[i + 1], cellH * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Render characters bucketed by color for fast 60 FPS
+      const buckets = new Map();
+      for (let r = 0; r < rows; r++) {
+        const y = r * cellH;
+        const rowOff = r * cols;
+        for (let c = 0; c < cols; c++) {
+          const idx = rowOff + c;
+          const ch = chBuf[idx];
+          if (!ch) continue;
+          const color = colBuf[idx];
+          let arr = buckets.get(color);
+          if (!arr) {
+            arr = [];
+            buckets.set(color, arr);
+          }
+          arr.push(ch, c * cellW, y);
+        }
+      }
+
+      ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.textBaseline = 'top';
+      for (const [color, arr] of buckets) {
+        ctx.fillStyle = color;
+        for (let i = 0; i < arr.length; i += 3) {
+          ctx.fillText(arr[i], arr[i + 1], arr[i + 2]);
+        }
+      }
+
+      requestAnimationFrame(drawFrame);
+    }
+
+    requestAnimationFrame(drawFrame);
+  </script>
+</body>
+</html>
