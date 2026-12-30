@@ -2,7 +2,10 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#03060f" />
   <title>Cây Thông ASCII — For Her</title>
   <style>
     * {
@@ -14,18 +17,23 @@
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: #050811;
       user-select: none;
+      -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
     }
 
     canvas#scene {
       display: block;
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       cursor: default;
+      touch-action: manipulation;
     }
 
     /* Subtle floating HUD (removed top bar per user request) */
@@ -41,7 +49,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
       background: rgba(10, 8, 12, 0.56);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
@@ -84,6 +96,7 @@
         inset 0 0 42px rgba(168, 130, 82, 0.14);
       transform: translateY(14px) scale(0.96);
       transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      -webkit-overflow-scrolling: touch;
       scrollbar-width: thin;
       scrollbar-color: rgba(139, 105, 65, 0.38) transparent;
     }
@@ -218,20 +231,62 @@
       transform: translateY(-1px);
     }
 
-    @media (max-width: 520px) {
+    /* iPad / Tablet portrait & landscape */
+    @media (max-width: 1024px) {
       .modal-card {
-        padding: 28px 24px 22px;
-        max-height: 86vh;
+        max-width: 600px;
+        padding: 36px 38px 28px;
+      }
+      .modal-close {
+        min-height: 42px;
+        padding: 9px 28px;
+      }
+    }
+
+    /* Mobile phones */
+    @media (max-width: 600px) {
+      .modal-card {
+        max-width: 100%;
+        padding: 24px 20px 20px;
+        max-height: 82dvh;
+        box-shadow:
+          0 18px 46px rgba(0, 0, 0, 0.48),
+          inset 0 0 0 5px rgba(255, 251, 242, 0.45),
+          inset 0 0 0 6px rgba(154, 118, 74, 0.22),
+          inset 0 0 28px rgba(168, 130, 82, 0.12);
       }
       .modal-card.is-final {
-        padding: 32px 24px 24px;
+        padding: 28px 20px 22px;
+      }
+      .letter-seal {
+        width: 24px;
+        height: 24px;
+        font-size: 11px;
+        margin-bottom: 10px;
       }
       .modal-title {
-        font-size: 16.5px;
+        font-size: 16px;
+        line-height: 1.4;
+      }
+      .modal-card.is-final .modal-title {
+        font-size: 18px;
       }
       .modal-msg {
         font-size: 14px;
-        line-height: 1.78;
+        line-height: 1.72;
+        margin-bottom: 18px;
+      }
+      .modal-msg p {
+        text-indent: 1em;
+      }
+      .modal-msg .love-signoff {
+        font-size: 16.5px;
+      }
+      .modal-close {
+        min-height: 44px;
+        width: 100%;
+        max-width: 220px;
+        font-size: 14px;
       }
     }
   </style>
@@ -763,8 +818,11 @@
 
     function computeGrid(w, h) {
       const aspect = 0.60;
-      cellH = Math.sqrt((w * h) / (TARGET_CELLS * aspect));
-      cellH = Math.max(3.8, Math.min(11, cellH));
+      const targetCells = w < 600 ? 9500 : (w <= 1100 ? 14000 : TARGET_CELLS);
+      cellH = Math.sqrt((w * h) / (targetCells * aspect));
+      cellH = w < 600
+        ? Math.max(4.6, Math.min(8.5, cellH))
+        : (w <= 1100 ? Math.max(4.2, Math.min(9.5, cellH)) : Math.max(3.8, Math.min(11, cellH)));
       cellW = cellH * aspect;
       fontSize = cellH * 1.05;
       gridCols = Math.floor(w / cellW);
@@ -931,18 +989,22 @@
         }
       }
 
-      // Cozy lakeside houses on left bank, center island, and right bank
-      drawHouse(Math.floor(cols * 0.14), horizonRow - 2, 6, 4, 3, true);
-      drawHouse(Math.floor(cols * 0.20), horizonRow - 1, 4, 3, 2, false);
-      drawHouse(Math.floor(cols * 0.47), horizonRow - 1, 5, 3, 2, true);
-      drawHouse(Math.floor(cols * 0.79), horizonRow - 2, 6, 4, 3, true);
-      drawHouse(Math.floor(cols * 0.87), horizonRow - 2, 5, 3, 2, false);
+      // Cozy lakeside houses scaled nicely across phone, iPad, and desktop
+      const hs = Math.max(0.58, Math.min(1.0, cols / 140));
+      const mw = (v) => Math.max(2, Math.round(v * hs));
+      const mh = (v) => Math.max(2, Math.round(v * hs));
+      drawHouse(Math.floor(cols * 0.12), horizonRow - 2, mw(6), mh(4), mh(3), true);
+      if (w >= 520) drawHouse(Math.floor(cols * 0.21), horizonRow - 1, mw(4), mh(3), mh(2), false);
+      drawHouse(Math.floor(cols * 0.47), horizonRow - 1, mw(5), mh(3), mh(2), true);
+      drawHouse(Math.floor(cols * 0.80), horizonRow - 2, mw(6), mh(4), mh(3), true);
+      if (w >= 520) drawHouse(Math.floor(cols * 0.89), horizonRow - 2, mw(5), mh(3), mh(2), false);
 
       // 4. Crescent moon (clickable -> birthday cake!) + shimmering reflection on lake
-      const mc = Math.floor(cols * 0.80);
+      const mc = Math.floor(cols * (w < 600 ? 0.78 : 0.80));
       const mr = Math.floor(rows * 0.16);
       const rad = Math.max(4, Math.floor(Math.min(cols, rows) * 0.068));
-      celestialHitbox = { x: mc * cellW, y: mr * cellH, r: (rad + 4.5) * cellH };
+      const moonPad = w < 600 ? 7 : 4.5;
+      celestialHitbox = { x: mc * cellW, y: mr * cellH, r: (rad + moonPad) * cellH };
       for (let dr = -rad; dr <= rad; dr++) {
         for (let dc = -rad * 1.7; dc <= rad * 1.7; dc++) {
           const d1 = Math.hypot(dc / 1.6, dr);
@@ -1102,8 +1164,8 @@
 
       // Warm candle glow behind top of cake
       const cx = Math.floor(cols * 0.5);
-      const baseRow = Math.floor(rows * 0.80);
-      const s = Math.max(0.75, Math.min(1.35, Math.min(cols / 180, rows / 76)));
+      const baseRow = Math.floor(rows * (w < 600 ? 0.76 : 0.80));
+      const s = Math.max(0.56, Math.min(1.35, Math.min(cols / 96, rows / 76)));
 
       if (candlesLit) {
         const halo = ctx.createRadialGradient(
@@ -1398,12 +1460,13 @@
         }
       }
 
-      // Tree geometry
+      // Tree geometry (responsive for portrait phone & iPad)
+      const isPortrait = h > w;
       const cx = cols * 0.5;
-      const topRow = Math.floor(rows * 0.14);
-      const treeHeight = Math.floor(rows * 0.66);
+      const topRow = Math.floor(rows * (isPortrait ? 0.16 : 0.14));
+      const treeHeight = Math.floor(rows * (isPortrait ? 0.60 : 0.66));
       const bottomRow = topRow + treeHeight;
-      const maxHalfW = Math.min(cols * 0.30, treeHeight * 0.95);
+      const maxHalfW = Math.min(cols * (isPortrait ? 0.42 : 0.30), treeHeight * 0.95);
 
       // 2. Ground snow drift
       const groundRow = bottomRow + Math.max(4, Math.floor(rows * 0.06));
@@ -1566,12 +1629,13 @@
         const boxCenterC = anchorC + sinT * (lenRows + hh * 1.1) * 1.55;
         const boxCenterR = anchorR + cosT * (lenRows + hh * 1.1);
 
+        const touchPad = w < 600 ? 10 : 0;
         newHitboxes.push({
           index: gi,
-          x1: (boxCenterC - hw - 1) * cellW,
-          y1: (boxCenterR - hh - 2) * cellH,
-          x2: (boxCenterC + hw + 1) * cellW,
-          y2: (boxCenterR + hh + 1) * cellH
+          x1: (boxCenterC - hw - 1) * cellW - touchPad,
+          y1: (boxCenterR - hh - 2) * cellH - touchPad,
+          x2: (boxCenterC + hw + 1) * cellW + touchPad,
+          y2: (boxCenterR + hh + 1) * cellH + touchPad
         });
 
         const baseColor = pal.giftColors[g.color];
